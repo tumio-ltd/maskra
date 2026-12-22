@@ -2,7 +2,7 @@
 FROM node:24-bookworm-slim AS builder
 
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml .npmrc ./
 COPY packages/n8n-nodes-maskra/package.json packages/n8n-nodes-maskra/package.json
 COPY packages/mcp-server/package.json packages/mcp-server/package.json
 RUN corepack enable && corepack prepare pnpm@12.8.1 --activate && pnpm install --frozen-lockfile --ignore-scripts
@@ -10,7 +10,7 @@ RUN corepack enable && corepack prepare pnpm@12.8.1 --activate && pnpm install -
 COPY tsconfig.json ./
 COPY src ./src
 COPY configs ./configs
-RUN pnpm build && pnpm prune --prod
+RUN pnpm build && pnpm prune --prod --ignore-scripts
 
 # Minimal runtime stage
 FROM node:24-bookworm-slim AS runner
