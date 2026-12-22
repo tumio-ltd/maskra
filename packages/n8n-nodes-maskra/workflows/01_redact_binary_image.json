@@ -1,0 +1,102 @@
+{
+  "name": "Maskra 01 - Local Binary Document Image Redaction",
+  "nodes": [
+    {
+      "id": "manual-trigger-1",
+      "name": "When Clicking Execute Workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300],
+      "parameters": {}
+    },
+    {
+      "id": "read-binary-1",
+      "name": "Load Source Document Image",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/data/input/policy_scan.png",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      }
+    },
+    {
+      "id": "maskra-redact-1",
+      "name": "Maskra Privacy Redaction",
+      "type": "n8n-nodes-maskra.maskra",
+      "typeVersion": 1,
+      "position": [720, 300],
+      "parameters": {
+        "operation": "redactImage",
+        "sidecarUrl": "http://127.0.0.1:8787",
+        "bearerToken": "",
+        "binaryPropertyName": "data",
+        "strategy": "black_box",
+        "profile": "insurance_policy",
+        "corporateExemptionLevel": "strict",
+        "whitelist": "",
+        "paddingRatio": 0.04,
+        "attachAudit": true
+      }
+    },
+    {
+      "id": "write-binary-1",
+      "name": "Save Redacted Image",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [980, 300],
+      "parameters": {
+        "operation": "write",
+        "fileName": "/data/output/policy_scan_redacted.png",
+        "dataPropertyName": "data"
+      }
+    }
+  ],
+  "connections": {
+    "When Clicking Execute Workflow": {
+      "main": [
+        [
+          {
+            "node": "Load Source Document Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Source Document Image": {
+      "main": [
+        [
+          {
+            "node": "Maskra Privacy Redaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maskra Privacy Redaction": {
+      "main": [
+        [
+          {
+            "node": "Save Redacted Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "maskra" },
+    { "name": "privacy" },
+    { "name": "redaction" }
+  ]
+}

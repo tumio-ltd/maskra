@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "maskra": {
+      "command": "npx",
+      "args": ["-y", "@maskra/mcp-server"],
+      "env": {
+        "MASKRA_SIDECAR_URL": "http://127.0.0.1:8787"
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+# Lightweight Zero-Egress Maskra HTTP Sidecar Image (<120MB baseline target, Stage P1 / P1-2-1)
+FROM node:24-bookworm-slim AS builder
+
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+COPY packages/n8n-nodes-maskra/package.json packages/n8n-nodes-maskra/package.json
+COPY packages/mcp-server/package.json packages/mcp-server/package.json
+RUN corepack enable && corepack prepare pnpm@12.8.1 --activate && pnpm install --frozen-lockfile --ignore-scripts
+
+COPY tsconfig.json ./
+COPY src ./src
+COPY configs ./configs
+RUN pnpm build && pnpm prune --prod
+
+# Minimal runtime stage
+FROM node:24-bookworm-slim AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV MASKRA_MODEL_DIR=/app/models
+ENV NODE_OPTIONS="--max-old-space-size=512"
+
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/configs ./configs
+
+RUN chown -R node:node /app
+USER node
+
+EXPOSE 8787
+
+# Probe health using Node 24 built-in fetch without external HTTP binaries
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:8787/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+# Binds 0.0.0.0 only with --allow-remote + mandatory MASKRA_SIDECAR_TOKEN env var
+ENTRYPOINT ["node", "dist/cli/index.js", "serve"]
+CMD ["--host", "0.0.0.0", "--port", "8787", "--allow-remote"]

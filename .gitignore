@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & compilation artifacts
+dist/
+*.tsbuildinfo
+
+# Test & coverage outputs
+coverage/
+coverage-gate/
+tests/fixtures/tmp_*/
+
+# Packaging & temp files
+*.tgz
+tmp/
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example

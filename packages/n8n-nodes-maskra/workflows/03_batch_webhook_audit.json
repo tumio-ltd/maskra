@@ -1,0 +1,83 @@
+{
+  "name": "Maskra 03 - Batch Webhook Redaction with SHA256 Audit",
+  "nodes": [
+    {
+      "id": "webhook-trigger-3",
+      "name": "Webhook Batch Upload",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "maskra-batch-audit",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryData": true
+        }
+      }
+    },
+    {
+      "id": "maskra-redact-3",
+      "name": "Maskra Pixelate VAT Invoice",
+      "type": "n8n-nodes-maskra.maskra",
+      "typeVersion": 1,
+      "position": [500, 300],
+      "parameters": {
+        "operation": "redactImage",
+        "sidecarUrl": "http://127.0.0.1:8787",
+        "bearerToken": "",
+        "binaryPropertyName": "data",
+        "strategy": "pixelate",
+        "profile": "vat_invoice",
+        "corporateExemptionLevel": "balanced",
+        "whitelist": "",
+        "paddingRatio": 0.04,
+        "attachAudit": true
+      }
+    },
+    {
+      "id": "respond-audit-3",
+      "name": "Return Zero-Plaintext Audit",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [780, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, audit: $json.maskraAudit } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Batch Upload": {
+      "main": [
+        [
+          {
+            "node": "Maskra Pixelate VAT Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maskra Pixelate VAT Invoice": {
+      "main": [
+        [
+          {
+            "node": "Return Zero-Plaintext Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "maskra" },
+    { "name": "audit" },
+    { "name": "webhook" }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.tumio-ltd/maskra",
+  "description": "Zero-dependency local MCP server for offline PII redaction and reversible AES-256-GCM vault",
+  "version": "1.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@maskra/mcp-server",
+      "version": "1.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MASKRA_SIDECAR_URL",
+          "description": "Base URL of the local Maskra HTTP sidecar daemon",
+          "isRequired": false,
+          "default": "http://127.0.0.1:8787"
+        },
+        {
+          "name": "MASKRA_SIDECAR_TOKEN",
+          "description": "Optional Bearer authentication token for Maskra HTTP sidecar",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

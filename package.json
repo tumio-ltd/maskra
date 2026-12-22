@@ -1,0 +1,105 @@
+{
+  "name": "maskra",
+  "version": "0.1.0",
+  "description": "Zero-Python native visual document redaction and PII masking engine",
+  "type": "module",
+  "packageManager": "pnpm@12.8.1",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "maskra": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./types": {
+      "import": "./dist/core/types/index.js",
+      "types": "./dist/core/types/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/bin",
+    "!dist/bin/**",
+    "configs/whitelists",
+    "configs/ppocr_keys_v1.txt",
+    "README.md",
+    "PRIVACY.md",
+    "SECURITY.md",
+    "LICENSE",
+    "CONTRIBUTING.md",
+    "CODE_OF_CONDUCT.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "vitest run tests/e2e",
+    "test:coverage": "vitest run --coverage",
+    "verify:coverage-gate": "vitest run --config vitest.coverage-gate.config.ts --coverage",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check:boundaries": "node --experimental-strip-types scripts/check-boundaries.ts",
+    "audit:zero-egress": "node --experimental-strip-types scripts/audit-zero-egress.ts",
+    "generate:fixtures": "node --experimental-strip-types scripts/generate-fixtures.ts",
+    "generate:benchmark": "node --experimental-strip-types scripts/generate-fixtures.ts --template all --count 1000 --degrade --out tests/fixtures/benchmark_1000",
+    "verify:m2": "node --experimental-strip-types scripts/verify-m2-acceptance.ts",
+    "verify:benchmark": "node --experimental-strip-types scripts/verify-benchmark-1000.ts",
+    "verify:m3": "node --experimental-strip-types scripts/verify-m3-acceptance.ts",
+    "eval:reference": "node --experimental-strip-types scripts/evaluate-reference-policies.ts",
+    "build:binary": "bun scripts/build-binary.ts",
+    "build:binary:all": "bun scripts/build-binary.ts --all",
+    "build:desktop": "pnpm --filter @maskra/desktop build",
+    "icon:finalize": "node --experimental-strip-types scripts/finalize-icons.ts",
+    "drafts:serve": "node --experimental-strip-types scripts/serve-drafts.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.12.0",
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "^2.1.9",
+    "eslint": "^9.12.0",
+    "n8n-workflow": "^2.16.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3",
+    "typescript-eslint": "^8.9.0",
+    "vitest": "^2.1.3"
+  },
+  "keywords": [
+    "maskra",
+    "redaction",
+    "pii",
+    "ocr",
+    "rapidocr",
+    "onnx",
+    "sharp",
+    "privacy"
+  ],
+  "author": "Tumio Ltd. / Maskra Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tumio-ltd/maskra.git"
+  },
+  "bugs": {
+    "url": "https://github.com/tumio-ltd/maskra/issues"
+  },
+  "homepage": "https://github.com/tumio-ltd/maskra#readme",
+  "dependencies": {
+    "chalk": "^6.0.1",
+    "commander": "^15.0.0",
+    "onnxruntime-node": "^1.30.0",
+    "ora": "^9.4.1",
+    "sharp": "^0.35.5"
+  }
+}

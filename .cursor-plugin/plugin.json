@@ -1,0 +1,12 @@
+{
+  "name": "maskra",
+  "version": "1.0.0",
+  "description": "Offline PII redaction and reversible AES-256-GCM semantic vault MCP server for coding agents",
+  "author": {
+    "name": "Tumio Ltd."
+  },
+  "license": "MIT",
+  "repository": "https://github.com/tumio-ltd/maskra",
+  "keywords": ["privacy", "pii", "redaction", "mcp", "vault", "zero-egress"],
+  "mcpServers": "./mcp.json"
+}

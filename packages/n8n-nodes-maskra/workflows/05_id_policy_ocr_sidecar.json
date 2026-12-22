@@ -1,0 +1,102 @@
+{
+  "name": "Maskra 05 - Docker Sidecar ID & Policy OCR Pipeline",
+  "nodes": [
+    {
+      "id": "schedule-trigger-5",
+      "name": "Poll Policy Inbox Folder",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300],
+      "parameters": {}
+    },
+    {
+      "id": "read-policy-scan-5",
+      "name": "Read Policy or ID Document",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/data/inbox/id_or_policy.png",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      }
+    },
+    {
+      "id": "maskra-docker-sidecar-5",
+      "name": "Maskra Private Docker Sidecar",
+      "type": "n8n-nodes-maskra.maskra",
+      "typeVersion": 1,
+      "position": [720, 300],
+      "parameters": {
+        "operation": "redactImage",
+        "sidecarUrl": "http://maskra-sidecar:8787",
+        "bearerToken": "",
+        "binaryPropertyName": "data",
+        "strategy": "black_box",
+        "profile": "insurance_policy",
+        "corporateExemptionLevel": "strict",
+        "whitelist": "",
+        "paddingRatio": 0.04,
+        "attachAudit": true
+      }
+    },
+    {
+      "id": "archive-redacted-5",
+      "name": "Archive Safe Output Image",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [980, 300],
+      "parameters": {
+        "operation": "write",
+        "fileName": "/data/archive/id_or_policy_safe.png",
+        "dataPropertyName": "data"
+      }
+    }
+  ],
+  "connections": {
+    "Poll Policy Inbox Folder": {
+      "main": [
+        [
+          {
+            "node": "Read Policy or ID Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Policy or ID Document": {
+      "main": [
+        [
+          {
+            "node": "Maskra Private Docker Sidecar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maskra Private Docker Sidecar": {
+      "main": [
+        [
+          {
+            "node": "Archive Safe Output Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "maskra" },
+    { "name": "docker" },
+    { "name": "sidecar" }
+  ]
+}

@@ -1,0 +1,136 @@
+{
+  "name": "Maskra 04 - Fault-Tolerant Continue-on-Fail Pipeline",
+  "nodes": [
+    {
+      "id": "manual-trigger-4",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300],
+      "parameters": {}
+    },
+    {
+      "id": "read-binary-4",
+      "name": "Load Contract Scan",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [440, 300],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/data/input/contract_page.png",
+        "options": {
+          "dataPropertyName": "data"
+        }
+      }
+    },
+    {
+      "id": "maskra-redact-4",
+      "name": "Maskra Blur Contract",
+      "type": "n8n-nodes-maskra.maskra",
+      "typeVersion": 1,
+      "position": [680, 300],
+      "onError": "continueErrorOutput",
+      "continueOnFail": true,
+      "parameters": {
+        "operation": "redactImage",
+        "sidecarUrl": "http://127.0.0.1:8787",
+        "bearerToken": "",
+        "binaryPropertyName": "data",
+        "strategy": "blur",
+        "profile": "commercial_contract",
+        "corporateExemptionLevel": "strict",
+        "whitelist": "",
+        "paddingRatio": 0.05,
+        "attachAudit": true
+      }
+    },
+    {
+      "id": "success-set-4",
+      "name": "Record Redaction Success",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [940, 200],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-ok",
+              "name": "status",
+              "type": "string",
+              "value": "redacted"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "error-set-4",
+      "name": "Record Redaction Failure Safely",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [940, 420],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status-err",
+              "name": "status",
+              "type": "string",
+              "value": "quarantined"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Load Contract Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Contract Scan": {
+      "main": [
+        [
+          {
+            "node": "Maskra Blur Contract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maskra Blur Contract": {
+      "main": [
+        [
+          {
+            "node": "Record Redaction Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record Redaction Failure Safely",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "maskra" },
+    { "name": "fault-tolerance" }
+  ]
+}

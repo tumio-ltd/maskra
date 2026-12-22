@@ -1,0 +1,12 @@
+node_modules/
+dist/
+target/
+.git/
+tests/
+coverage/
+coverage-gate/
+tmp/
+*.log
+.DS_Store
+.env
+.env.*

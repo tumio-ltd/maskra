@@ -1,0 +1,31 @@
+# Zero-Egress Isolated Docker Compose Sidecar Stack (Stage P1 / P1-2-1)
+# Connects workflow engines (n8n / Dify) to Maskra over an `internal: true` bridge
+# with zero outbound internet egress and mandatory Bearer token authentication.
+
+networks:
+  maskra_isolated:
+    driver: bridge
+    internal: true
+
+services:
+  maskra-sidecar:
+    build:
+      context: .
+      dockerfile: Dockerfile.sidecar
+    image: ghcr.io/tumio-ltd/maskra-sidecar:latest
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      MASKRA_MODEL_DIR: /app/models
+      MASKRA_SIDECAR_TOKEN: ${MASKRA_SIDECAR_TOKEN:?Set MASKRA_SIDECAR_TOKEN before launching sidecar}
+    volumes:
+      - ./configs/models:/app/models:ro
+    networks:
+      - maskra_isolated

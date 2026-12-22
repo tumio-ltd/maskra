@@ -1,0 +1,127 @@
+{
+  "name": "Maskra 02 - Reversible Semantic Vault LLM Roundtrip",
+  "nodes": [
+    {
+      "id": "webhook-trigger-2",
+      "name": "Incoming Customer Text",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "maskra-vault-llm",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "maskra-vault-redact-2",
+      "name": "Maskra Vault Redact",
+      "type": "n8n-nodes-maskra.maskra",
+      "typeVersion": 1,
+      "position": [460, 300],
+      "parameters": {
+        "operation": "vaultRedactText",
+        "sidecarUrl": "http://127.0.0.1:8787",
+        "bearerToken": "",
+        "profile": "insurance_policy",
+        "corporateExemptionLevel": "balanced",
+        "inputText": "={{ $json.body.text }}",
+        "sessionId": ""
+      }
+    },
+    {
+      "id": "llm-request-2",
+      "name": "Call Cloud or Local LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: 'Summarize claim details: ' + $json.maskedText }] }) }}"
+      }
+    },
+    {
+      "id": "maskra-vault-restore-2",
+      "name": "Maskra Vault Restore",
+      "type": "n8n-nodes-maskra.maskra",
+      "typeVersion": 1,
+      "position": [980, 300],
+      "parameters": {
+        "operation": "vaultRestoreText",
+        "sidecarUrl": "http://127.0.0.1:8787",
+        "bearerToken": "",
+        "sessionId": "={{ $('Maskra Vault Redact').item.json.sessionId }}",
+        "maskedText": "={{ $json.choices[0].message.content }}"
+      }
+    },
+    {
+      "id": "respond-webhook-2",
+      "name": "Return Restored Summary",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1220, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { restoredText: $json.restoredText, restoredCount: $json.restoredCount } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Incoming Customer Text": {
+      "main": [
+        [
+          {
+            "node": "Maskra Vault Redact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maskra Vault Redact": {
+      "main": [
+        [
+          {
+            "node": "Call Cloud or Local LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Cloud or Local LLM": {
+      "main": [
+        [
+          {
+            "node": "Maskra Vault Restore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Maskra Vault Restore": {
+      "main": [
+        [
+          {
+            "node": "Return Restored Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    { "name": "maskra" },
+    { "name": "llm-vault" },
+    { "name": "gdpr" }
+  ]
+}

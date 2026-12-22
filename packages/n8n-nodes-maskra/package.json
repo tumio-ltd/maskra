@@ -1,0 +1,48 @@
+{
+  "name": "n8n-nodes-maskra",
+  "version": "1.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Zero-dependency HTTP Sidecar node for Maskra offline visual document redaction and reversible semantic vault",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n-nodes-maskra",
+    "redaction",
+    "privacy",
+    "pii",
+    "ocr"
+  ],
+  "main": "dist/nodes/Maskra/Maskra.node.js",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md",
+    "workflows"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tumio-ltd/maskra.git",
+    "directory": "packages/n8n-nodes-maskra"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && cp nodes/Maskra/maskra.svg dist/nodes/Maskra/maskra.svg"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "dist/nodes/Maskra/Maskra.node.js"
+    ]
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "devDependencies": {
+    "n8n-workflow": "^2.16.0",
+    "typescript": "^5.6.3"
+  }
+}
