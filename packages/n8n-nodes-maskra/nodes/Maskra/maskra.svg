@@ -1,24 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="maskra-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4F46E5" />
-      <stop offset="100%" stop-color="#06B6D4" />
+    <linearGradient id="maskra_02c_n8n_bg" x1="8" y1="0" x2="56" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B" />
+      <stop offset="100%" stop-color="#090D16" />
     </linearGradient>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-opacity="0.25" />
-    </filter>
+    <linearGradient id="maskra_02c_n8n_rim" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="50%" stop-color="#94A3B8" stop-opacity="0.10" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.24" />
+    </linearGradient>
+    <linearGradient id="maskra_02c_n8n_amber" x1="10" y1="26" x2="54" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCD34D" />
+      <stop offset="45%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
   </defs>
-  <!-- Document Base -->
-  <rect x="12" y="8" width="40" height="48" rx="4" fill="#1E293B" stroke="url(#maskra-grad)" stroke-width="2.5" filter="url(#shadow)" />
-  <!-- Document Fold Corner -->
-  <path d="M42 8 L52 18 L42 18 Z" fill="#0F172A" stroke="url(#maskra-grad)" stroke-width="1.5" />
-  <!-- Text Lines -->
-  <line x1="18" y1="20" x2="38" y2="20" stroke="#64748B" stroke-width="2" stroke-linecap="round" />
-  <line x1="18" y1="28" x2="30" y2="28" stroke="#64748B" stroke-width="2" stroke-linecap="round" />
-  <!-- Redacted Black Boxes (Maskra Signature) -->
-  <rect x="18" y="34" width="28" height="6" rx="2" fill="#E2E8F0" />
-  <rect x="18" y="44" width="20" height="6" rx="2" fill="url(#maskra-grad)" />
-  <!-- Privacy Shield Badge -->
-  <circle cx="44" cy="44" r="8" fill="#10B981" />
-  <path d="M41 44 L43.5 46.5 L47.5 41.5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <rect width="64" height="64" rx="14.3" fill="url(#maskra_02c_n8n_bg)" />
+  <rect x="0.8" y="0.8" width="62.4" height="62.4" rx="13.5" stroke="url(#maskra_02c_n8n_rim)" stroke-width="1.6" />
+  <rect x="15.3" y="14" width="23.3" height="7.2" rx="3.6" fill="#F8FAFC" />
+  <path d="M 12.8 26.1 H 53.9 L 51.2 37.9 H 10.1 Z" fill="url(#maskra_02c_n8n_amber)" />
+  <rect x="15.3" y="42.8" width="32.7" height="7.2" rx="3.6" fill="#F8FAFC" />
 </svg>
