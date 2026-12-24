@@ -193,7 +193,7 @@ export function createMcpMessageHandler(options: McpServerOptions = {}) {
               capabilities: { tools: {} },
               serverInfo: {
                 name: 'maskra-mcp-server',
-                version: '1.0.0',
+                version: '1.0.1',
               },
             },
           };

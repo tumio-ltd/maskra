@@ -1,6 +1,7 @@
 {
   "name": "@maskra/mcp-server",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "mcpName": "io.github.tumio-ltd/maskra",
   "type": "module",
   "license": "MIT",
   "description": "Zero-dependency MIT Local MCP Server for Maskra offline PII redaction and reversible semantic vault",

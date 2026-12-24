@@ -324,13 +324,14 @@ describe('Stage P0 MIT Zero-Dependency Ecosystem Packages', () => {
     ) as { version: string; publishConfig: { access: string; provenance: boolean } };
     const mcpPkg = JSON.parse(
       await fs.readFile(path.join(rootDir, 'packages/mcp-server/package.json'), 'utf-8')
-    ) as { version: string; publishConfig: { access: string; provenance: boolean } };
+    ) as { version: string; mcpName?: string; publishConfig: { access: string; provenance: boolean } };
 
     // Reserve OIDC provenance settings across all 3 MIT packages
     for (const pkg of [rootPkg, n8nPkg, mcpPkg]) {
       expect(pkg.publishConfig).toEqual({ access: 'public', provenance: true });
     }
     expect(serverJson.name).toBe('io.github.tumio-ltd/maskra');
+    expect(mcpPkg.mcpName).toBe(serverJson.name);
     expect(serverJson.version).toBe(mcpPkg.version);
     expect(serverJson.packages[0]?.registryType).toBe('npm');
     expect(serverJson.packages[0]?.identifier).toBe('@maskra/mcp-server');
