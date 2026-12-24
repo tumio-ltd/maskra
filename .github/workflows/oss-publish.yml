@@ -17,6 +17,7 @@ on:
           - maskra
           - n8n-nodes-maskra
           - mcp-server
+          - mcp-registry-only
         default: all
       dry_run:
         description: 'Run packaging & security gates without publishing to npm/GHCR'
@@ -82,6 +83,7 @@ jobs:
           PUBLISH_ROOT=false
           PUBLISH_N8N=false
           PUBLISH_MCP=false
+          PUBLISH_MCP_REGISTRY=false
 
           if [ "$EVENT_NAME" = "push" ]; then
             case "$REF_NAME" in
@@ -90,6 +92,7 @@ jobs:
                 ;;
               mcp-v*)
                 PUBLISH_MCP=true
+                PUBLISH_MCP_REGISTRY=true
                 ;;
               v*)
                 PUBLISH_ROOT=true
@@ -106,6 +109,7 @@ jobs:
                 PUBLISH_ROOT=true
                 PUBLISH_N8N=true
                 PUBLISH_MCP=true
+                PUBLISH_MCP_REGISTRY=true
                 ;;
               maskra)
                 PUBLISH_ROOT=true
@@ -115,6 +119,10 @@ jobs:
                 ;;
               mcp-server)
                 PUBLISH_MCP=true
+                PUBLISH_MCP_REGISTRY=true
+                ;;
+              mcp-registry-only)
+                PUBLISH_MCP_REGISTRY=true
                 ;;
               *)
                 echo "::error::Unsupported package input: $SELECTED"
@@ -126,7 +134,8 @@ jobs:
           echo "publish_root=$PUBLISH_ROOT" >> "$GITHUB_OUTPUT"
           echo "publish_n8n=$PUBLISH_N8N" >> "$GITHUB_OUTPUT"
           echo "publish_mcp=$PUBLISH_MCP" >> "$GITHUB_OUTPUT"
-          echo "Resolved targets -> root=$PUBLISH_ROOT, n8n=$PUBLISH_N8N, mcp=$PUBLISH_MCP (event=$EVENT_NAME, ref=$REF_NAME)"
+          echo "publish_mcp_registry=$PUBLISH_MCP_REGISTRY" >> "$GITHUB_OUTPUT"
+          echo "Resolved targets -> root=$PUBLISH_ROOT, n8n=$PUBLISH_N8N, mcp=$PUBLISH_MCP, mcp_registry=$PUBLISH_MCP_REGISTRY (event=$EVENT_NAME, ref=$REF_NAME)"
 
       - name: Verify Package Version Matches Release Tag
         if: ${{ github.event_name == 'push' }}
@@ -190,6 +199,49 @@ jobs:
           if [ "$PUBLISH_MCP" = "true" ]; then
             npm publish ./packages/mcp-server --provenance --access public --ignore-scripts
           fi
+
+      - name: Publish to Official MCP Registry (GitHub OIDC)
+        if: >-
+          steps.target.outputs.publish_mcp_registry == 'true' &&
+          github.repository == 'tumio-ltd/maskra' &&
+          inputs.dry_run != true
+        env:
+          PUBLISH_MCP: ${{ steps.target.outputs.publish_mcp }}
+        run: |
+          MCP_VERSION="$(node -p 'JSON.parse(require("node:fs").readFileSync("packages/mcp-server/package.json","utf8")).version')"
+          EXPECTED_MCP_NAME="$(node -p 'JSON.parse(require("node:fs").readFileSync("packages/mcp-server/server.json","utf8")).name')"
+
+          if [ "$PUBLISH_MCP" = "true" ]; then
+            echo "Waiting for @maskra/mcp-server@${MCP_VERSION} with mcpName=${EXPECTED_MCP_NAME} on registry.npmjs.org..."
+            for i in $(seq 1 18); do
+              FOUND="$(node --input-type=module -e '
+                const ver = process.argv[1];
+                try {
+                  const res = await fetch(`https://registry.npmjs.org/@maskra%2Fmcp-server/${ver}?cb=${Date.now()}`, {
+                    headers: { "cache-control": "no-cache" }
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    process.stdout.write(String(data.mcpName ?? ""));
+                  }
+                } catch {}
+              ' "$MCP_VERSION")"
+              if [ "$FOUND" = "$EXPECTED_MCP_NAME" ]; then
+                echo "Verified @maskra/mcp-server@${MCP_VERSION} on npmjs (mcpName=$FOUND)"
+                break
+              fi
+              if [ "$i" -eq 18 ]; then
+                echo "::error::Timed out waiting for @maskra/mcp-server@${MCP_VERSION} mcpName on registry.npmjs.org (last=$FOUND)"
+                exit 1
+              fi
+              sleep 5
+            done
+          fi
+
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz" | tar -xz -C /tmp mcp-publisher
+          /tmp/mcp-publisher validate packages/mcp-server/server.json
+          /tmp/mcp-publisher login github-oidc
+          /tmp/mcp-publisher publish packages/mcp-server/server.json
 
   publish-sidecar-ghcr:
     name: Build & Push Lightweight Sidecar Image (GHCR)

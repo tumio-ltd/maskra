@@ -204,6 +204,9 @@ describe('Stage P0 MIT Zero-Dependency Ecosystem Packages', () => {
     expect(workflow).toContain('PUBLISH_ROOT');
     expect(workflow).toContain('PUBLISH_N8N');
     expect(workflow).toContain('PUBLISH_MCP');
+    expect(workflow).toContain('PUBLISH_MCP_REGISTRY');
+    expect(workflow).toContain('mcp-registry-only');
+    expect(workflow).toContain('mcp-publisher login github-oidc');
     expect(workflow).toContain("startsWith(github.ref, 'refs/tags/v')");
 
     // Run real `npm pack --dry-run --json` on root + both ecosystem packages
