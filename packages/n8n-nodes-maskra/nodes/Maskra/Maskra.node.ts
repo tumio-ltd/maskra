@@ -240,30 +240,40 @@ export class Maskra implements INodeType {
             .map((w) => w.trim())
             .filter((w) => w.length > 0);
 
-          const res = await fetch(`${baseUrl}/v1/redact`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-              imageBase64: inputBuffer.toString('base64'),
-              strategy,
-              profile,
-              corporateExemptionLevel,
-              whitelist: whitelist.length > 0 ? whitelist : undefined,
-              paddingRatio,
-              attachAudit,
-            }),
-          });
+          const payload: IDataObject = {
+            imageBase64: inputBuffer.toString('base64'),
+            strategy,
+            profile,
+            corporateExemptionLevel,
+            paddingRatio,
+            attachAudit,
+          };
+          if (whitelist.length > 0) {
+            payload.whitelist = whitelist;
+          }
 
-          const data = (await res.json()) as {
-            ok: boolean;
-            redactedImageBase64?: string;
-            auditRecord?: IDataObject;
-            masksAppliedCount?: number;
-            error?: { message?: string };
+          const res = (await this.helpers.httpRequest({
+            method: 'POST',
+            url: `${baseUrl}/v1/redact`,
+            headers,
+            body: payload,
+            json: true,
+            returnFullResponse: true,
+            ignoreHttpStatusErrors: true,
+          })) as {
+            statusCode: number;
+            body?: {
+              ok: boolean;
+              redactedImageBase64?: string;
+              auditRecord?: IDataObject;
+              masksAppliedCount?: number;
+              error?: { message?: string };
+            };
           };
 
-          if (!res.ok || !data.ok || !data.redactedImageBase64) {
-            throw new Error(data.error?.message || `Sidecar HTTP error (${res.status})`);
+          const data = res.body;
+          if (res.statusCode < 200 || res.statusCode >= 300 || !data?.ok || !data.redactedImageBase64) {
+            throw new Error(data?.error?.message || `Sidecar HTTP error (${res.statusCode})`);
           }
 
           const redactedBuffer = Buffer.from(data.redactedImageBase64, 'base64');
@@ -300,28 +310,38 @@ export class Maskra implements INodeType {
             'balanced'
           ) as CorporateExemptionLevel;
 
-          const res = await fetch(`${baseUrl}/v1/vault/redact`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify({
-              text,
-              sessionId: sessionIdRaw || undefined,
-              profile,
-              corporateExemptionLevel,
-            }),
-          });
+          const payload: IDataObject = {
+            text,
+            profile,
+            corporateExemptionLevel,
+          };
+          if (sessionIdRaw) {
+            payload.sessionId = sessionIdRaw;
+          }
 
-          const data = (await res.json()) as {
-            ok: boolean;
-            sessionId?: string;
-            maskedText?: string;
-            entityCount?: number;
-            placeholderSummary?: IDataObject[];
-            error?: { message?: string };
+          const res = (await this.helpers.httpRequest({
+            method: 'POST',
+            url: `${baseUrl}/v1/vault/redact`,
+            headers,
+            body: payload,
+            json: true,
+            returnFullResponse: true,
+            ignoreHttpStatusErrors: true,
+          })) as {
+            statusCode: number;
+            body?: {
+              ok: boolean;
+              sessionId?: string;
+              maskedText?: string;
+              entityCount?: number;
+              placeholderSummary?: IDataObject[];
+              error?: { message?: string };
+            };
           };
 
-          if (!res.ok || !data.ok) {
-            throw new Error(data.error?.message || `Sidecar vault HTTP error (${res.status})`);
+          const data = res.body;
+          if (res.statusCode < 200 || res.statusCode >= 300 || !data?.ok) {
+            throw new Error(data?.error?.message || `Sidecar vault HTTP error (${res.statusCode})`);
           }
 
           returnData.push({
@@ -341,21 +361,27 @@ export class Maskra implements INodeType {
         const sessionId = ((this.getNodeParameter('sessionId', i, '') as string) || '').trim();
         const maskedText = this.getNodeParameter('maskedText', i, '') as string;
 
-        const res = await fetch(`${baseUrl}/v1/vault/restore`, {
+        const res = (await this.helpers.httpRequest({
           method: 'POST',
+          url: `${baseUrl}/v1/vault/restore`,
           headers,
-          body: JSON.stringify({ sessionId, maskedText }),
-        });
-
-        const data = (await res.json()) as {
-          ok: boolean;
-          restoredText?: string;
-          replacedCount?: number;
-          error?: { message?: string };
+          body: { sessionId, maskedText },
+          json: true,
+          returnFullResponse: true,
+          ignoreHttpStatusErrors: true,
+        })) as {
+          statusCode: number;
+          body?: {
+            ok: boolean;
+            restoredText?: string;
+            replacedCount?: number;
+            error?: { message?: string };
+          };
         };
 
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error?.message || `Sidecar vault restore error (${res.status})`);
+        const data = res.body;
+        if (res.statusCode < 200 || res.statusCode >= 300 || !data?.ok) {
+          throw new Error(data?.error?.message || `Sidecar vault restore error (${res.statusCode})`);
         }
 
         returnData.push({

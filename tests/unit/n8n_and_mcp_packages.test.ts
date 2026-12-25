@@ -38,10 +38,14 @@ describe('Stage P0 MIT Zero-Dependency Ecosystem Packages', () => {
     const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf-8')) as {
       license?: string;
       dependencies?: Record<string, string>;
+      author?: { name?: string; email?: string };
+      homepage?: string;
       publishConfig?: { provenance?: boolean };
     };
     expect(pkg.license).toBe('MIT');
     expect(pkg.dependencies).toEqual({});
+    expect(pkg.author?.email).toBe('developer@tumio.site');
+    expect(pkg.homepage).toContain('https://github.com/tumio-ltd/maskra');
     expect(pkg.publishConfig?.provenance).toBe(true);
 
     const nodeSrc = await fs.readFile(
@@ -52,6 +56,8 @@ describe('Stage P0 MIT Zero-Dependency Ecosystem Packages', () => {
     expect(nodeSrc).not.toMatch(/from\s+['"]maskra['"]/);
     expect(nodeSrc).not.toMatch(/from\s+['"]sharp['"]/);
     expect(nodeSrc).not.toMatch(/node:fs|process\.env/);
+    expect(nodeSrc).not.toMatch(/\bfetch\s*\(/);
+    expect(nodeSrc).toContain('this.helpers.httpRequest(');
   });
 
   it('executes n8n Vault Redact & Restore operations cleanly over local HTTP Sidecar', async () => {
@@ -76,6 +82,24 @@ describe('Stage P0 MIT Zero-Dependency Ecosystem Packages', () => {
         getInputData: () => items,
         getNodeParameter: (name: string, _idx: number, fallback?: unknown) =>
           name in params ? params[name] : fallback,
+        helpers: {
+          httpRequest: async (opts: {
+            url: string;
+            method?: string;
+            headers?: Record<string, string>;
+            body?: unknown;
+          }) => {
+            const res = await fetch(opts.url, {
+              method: opts.method ?? 'GET',
+              headers: opts.headers,
+              body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+            });
+            return {
+              statusCode: res.status,
+              body: await res.json(),
+            };
+          },
+        },
         continueOnFail: () => false,
         getNode: () => ({} as ReturnType<IExecuteFunctions['getNode']>),
       }) as unknown as IExecuteFunctions;

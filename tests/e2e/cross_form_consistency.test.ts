@@ -254,6 +254,22 @@ describe('WP-127.2 Cross-Form Consistency Acceptance Suite (DoD 2)', () => {
             fileName: 'benchmark_input_policy_redacted.png',
           };
         },
+        httpRequest: async (opts: {
+          url: string;
+          method?: string;
+          headers?: Record<string, string>;
+          body?: unknown;
+        }) => {
+          const res = await fetch(opts.url, {
+            method: opts.method ?? 'GET',
+            headers: opts.headers,
+            body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+          });
+          return {
+            statusCode: res.status,
+            body: await res.json(),
+          };
+        },
       } as unknown as IExecuteFunctions['helpers'],
       continueOnFail: () => false,
       getNode: () => ({} as unknown as ReturnType<IExecuteFunctions['getNode']>),
@@ -438,6 +454,24 @@ describe('WP-127.2 Cross-Form Consistency Acceptance Suite (DoD 2)', () => {
           };
           return name in map ? map[name] : fallback;
         },
+        helpers: {
+          httpRequest: async (opts: {
+            url: string;
+            method?: string;
+            headers?: Record<string, string>;
+            body?: unknown;
+          }) => {
+            const res = await fetch(opts.url, {
+              method: opts.method ?? 'GET',
+              headers: opts.headers,
+              body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+            });
+            return {
+              statusCode: res.status,
+              body: await res.json(),
+            };
+          },
+        } as unknown as IExecuteFunctions['helpers'],
         continueOnFail: () => false,
         getNode: () => ({} as unknown as ReturnType<IExecuteFunctions['getNode']>),
       };

@@ -196,7 +196,7 @@ importers:
         version: 9.39.5(supports-color@7.2.0)
       n8n-workflow:
         specifier: ^2.16.0
-        version: 2.50.14(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+        version: 2.50.15(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       prettier:
         specifier: ^3.3.3
         version: 3.10.3
@@ -223,7 +223,7 @@ importers:
     devDependencies:
       n8n-workflow:
         specifier: ^2.16.0
-        version: 2.50.14(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+        version: 2.50.15(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       typescript:
         specifier: ^5.6.3
         version: 5.9.3
@@ -266,8 +266,8 @@ packages:
   '@codemirror/streamparser@6.0.0':
     resolution: {integrity: sha512-JTFPF6xrfjt0mnfGPgzcLiMwYmvIyNaoizp8BYzv8FE8KrT6GBGDZ190rtt+O7Wke3gG/MFHyiY9YGNeimof4w==}
 
-  '@codemirror/view@6.44.4':
-    resolution: {integrity: sha512-maYm2JmzsFS2M48pVUJrWpUFb3DSt8NrmQXOhkov0poun+2ZWfVMm+46DhBmafTW1vK52pxXD7CMBZfhNMr8lA==}
+  '@codemirror/view@6.44.5':
+    resolution: {integrity: sha512-mFVeR1A4126S6l/N6kaCLENrbXu3JhLRC1ClR62l1vG8YtS8ACL5YM3WGvIM7SBezmFcrNvBVB+rnThHNM5iJQ==}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -678,14 +678,14 @@ packages:
   '@n8n/errors@0.17.0':
     resolution: {integrity: sha512-AUSwsvbAWoII8Jkb2zhhbB7dxYoPgIynynccAcGe4abJ23jkXl5xMuyr7qFEl8PalVv1RjKEICGFAUsD4MsmBw==}
 
-  '@n8n/expression-runtime@0.41.11':
-    resolution: {integrity: sha512-KgdLllkR6tpbu4jtPZEKtyJDSW9W/OrL8u1TOgi21MUcjXgSwJflgGRTkO6HVV3ZI7pmF8vgZsQzLnzkF0yr7Q==}
+  '@n8n/expression-runtime@0.41.12':
+    resolution: {integrity: sha512-JDRWn/llzr5n96H5pv8kGpZpxunVl+OsCoPRbwMWmi/O+Qi5ugTe3f6ohjHqRCLebZuA/FUb++d1gAkXGxU0Rg==}
 
   '@n8n/tournament@1.17.3':
     resolution: {integrity: sha512-6CDM2aAyIZ+ZMXnvpnsiZ1IOL0YmxefuLKG1altcjFVx2u6ZTZQACNjoC3YchSCDEzkY2rjaXt3Q5d3ZNtLw4g==}
 
-  '@n8n/utils@1.57.3':
-    resolution: {integrity: sha512-pzfUbyBPyH0bZAjXTuz53TJ34s4UpQUNdjdcVz9zvpScFRvcbadqUOFTwVnKZGzhjvjFDW/odd1O1/2NRB0/5g==}
+  '@n8n/utils@1.57.4':
+    resolution: {integrity: sha512-2J2p8d3+9zekwFegw5L04uen72d++e91UtBQN6VLMak+o4VHY1uRWnfBJanunKmuaGHVw3zXS0/opbsYNlJEQw==}
 
   '@pkgjs/parseargs@0.11.0':
     resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
@@ -1615,8 +1615,8 @@ packages:
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
-  n8n-workflow@2.50.14:
-    resolution: {integrity: sha512-vy/wuxAW0TvFjDrlsNbgC37iJqdNxhDss7jDJPo7LmzGavw4Vs0GeO9y/AHOiOMW72q1wN7vviOyEMso+ZBcvg==}
+  n8n-workflow@2.50.15:
+    resolution: {integrity: sha512-o38x7+gvGFhtKopprjlJDB9myrE8hJvtt86N2JsM9mVv4bSitRddngGpmOpAQgdvZaWgfUprc/tEp/Hu5Mc8WA==}
     peerDependencies:
       zod: ^4.6.7
 
@@ -2092,14 +2092,14 @@ snapshots:
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
-      '@codemirror/view': 6.44.4
+      '@codemirror/view': 6.44.5
       '@lezer/common': 1.5.7
 
   '@codemirror/language@6.13.1':
     dependencies:
       '@codemirror/state': 6.7.6
       '@codemirror/streamparser': 6.0.0
-      '@codemirror/view': 6.44.4
+      '@codemirror/view': 6.44.5
       '@lezer/common': 1.5.7
       '@lezer/highlight': 1.2.5
       '@lezer/lr': 1.4.14
@@ -2111,7 +2111,7 @@ snapshots:
 
   '@codemirror/streamparser@6.0.0': {}
 
-  '@codemirror/view@6.44.4':
+  '@codemirror/view@6.44.5':
     dependencies:
       '@codemirror/state': 6.7.6
       crelt: 1.0.7
@@ -2411,12 +2411,12 @@ snapshots:
     dependencies:
       callsites: 3.1.0
 
-  '@n8n/expression-runtime@0.41.11':
+  '@n8n/expression-runtime@0.41.12':
     dependencies:
       '@jitl/quickjs-wasmfile-release-sync': 0.32.0
       '@n8n/errors': 0.17.0
       '@n8n/tournament': 1.17.3
-      '@n8n/utils': 1.57.3
+      '@n8n/utils': 1.57.4
       isolated-vm: 7.0.3
       jmespath: 0.16.0
       js-base64: 3.7.8
@@ -2435,7 +2435,7 @@ snapshots:
       esprima-next: 5.8.4
       recast: 0.22.0
 
-  '@n8n/utils@1.57.3':
+  '@n8n/utils@1.57.4':
     dependencies:
       '@n8n/constants': 0.46.1
       jssha: 3.3.1
@@ -3361,14 +3361,14 @@ snapshots:
 
   ms@2.1.3: {}
 
-  n8n-workflow@2.50.14(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7):
+  n8n-workflow@2.50.15(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7):
     dependencies:
       '@codemirror/autocomplete': 6.20.0
       '@n8n/constants': 0.46.1
       '@n8n/errors': 0.17.0
-      '@n8n/expression-runtime': 0.41.11
+      '@n8n/expression-runtime': 0.41.12
       '@n8n/tournament': 1.17.3
-      '@n8n/utils': 1.57.3
+      '@n8n/utils': 1.57.4
       ast-types: 0.16.1
       axios: 1.20.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       esprima-next: 5.8.4
