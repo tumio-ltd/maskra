@@ -69,18 +69,15 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
       entitiesCount: 1,
     };
 
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          ok: true,
-          redactedImageBase64: redactedBuffer.toString('base64'),
-          auditRecord,
-          masksAppliedCount: 1,
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-    );
-    vi.stubGlobal('fetch', fetchMock);
+    const httpRequestMock = vi.fn().mockResolvedValue({
+      statusCode: 200,
+      body: {
+        ok: true,
+        redactedImageBase64: redactedBuffer.toString('base64'),
+        auditRecord,
+        masksAppliedCount: 1,
+      },
+    });
 
     const mockItems: INodeExecutionData[] = [
       {
@@ -116,6 +113,7 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
           fileName,
           mimeType,
         })),
+        httpRequest: httpRequestMock,
       },
       continueOnFail: () => false,
       getNode: () => ({}) as INode,
@@ -133,14 +131,15 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
       entitiesCount: 1,
     });
     expect(outItem.binary?.data?.fileName).toBe('doc_01.png');
+    expect(outItem.pairedItem).toEqual({ item: 0 });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(calledUrl).toBe('http://127.0.0.1:8787/v1/redact');
-    expect((calledInit.headers as Record<string, string>).Authorization).toBe(
-      'Bearer secret-token-123'
-    );
-    expect(JSON.parse(String(calledInit.body))).toMatchObject({
+    expect(httpRequestMock).toHaveBeenCalledTimes(1);
+    const [reqOpts] = httpRequestMock.mock.calls[0] as [
+      { url: string; headers: Record<string, string>; body: Record<string, unknown> },
+    ];
+    expect(reqOpts.url).toBe('http://127.0.0.1:8787/v1/redact');
+    expect(reqOpts.headers.Authorization).toBe('Bearer secret-token-123');
+    expect(reqOpts.body).toMatchObject({
       strategy: 'black_box',
       profile: 'insurance_policy',
       whitelist: ['PingAn Insurance'],
@@ -150,14 +149,13 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
   });
 
   it('WP-120.3 & TC-608: should scrub error messages and support continueOnFail without leaking PII', async () => {
-    const fetchMock = vi
+    const httpRequestMock = vi
       .fn()
       .mockRejectedValue(
         new Error(
           'Sidecar failed on ID 110101199003072345, phone 13812345678, email alice@example.com'
         )
       );
-    vi.stubGlobal('fetch', fetchMock);
 
     const mockItems: INodeExecutionData[] = [
       {
@@ -180,6 +178,7 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
       helpers: {
         getBinaryDataBuffer: vi.fn().mockResolvedValue(Buffer.from('test')),
         prepareBinaryData: vi.fn(),
+        httpRequest: httpRequestMock,
       },
       continueOnFail: () => false,
       getNode: () => ({}) as INode,
@@ -205,6 +204,7 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
       helpers: {
         getBinaryDataBuffer: vi.fn().mockResolvedValue(Buffer.from('test')),
         prepareBinaryData: vi.fn(),
+        httpRequest: httpRequestMock,
       },
       continueOnFail: () => true,
       getNode: () => ({}) as INode,
@@ -227,30 +227,25 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
     expect(pkg.license).toBe('MIT');
     expect(pkg.dependencies).toEqual({});
 
-    const fetchMock = vi
+    const httpRequestMock = vi
       .fn()
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            ok: true,
-            sessionId: 'sess-mit-01',
-            maskedText: 'Contact [PERSON_1] at [PHONE_1]',
-            entityCount: 2,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            ok: true,
-            restoredText: 'Approved for Zhang San (13800138000)',
-            replacedCount: 2,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      );
-    vi.stubGlobal('fetch', fetchMock);
+      .mockResolvedValueOnce({
+        statusCode: 200,
+        body: {
+          ok: true,
+          sessionId: 'sess-mit-01',
+          maskedText: 'Contact [PERSON_1] at [PHONE_1]',
+          entityCount: 2,
+        },
+      })
+      .mockResolvedValueOnce({
+        statusCode: 200,
+        body: {
+          ok: true,
+          restoredText: 'Approved for Zhang San (13800138000)',
+          replacedCount: 2,
+        },
+      });
 
     const redactCtx = {
       getInputData: () => [{ json: {} }],
@@ -260,7 +255,11 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
         inputText: 'Contact Zhang San at 13800138000',
         sessionId: 'sess-mit-01',
       }),
-      helpers: { getBinaryDataBuffer: vi.fn(), prepareBinaryData: vi.fn() },
+      helpers: {
+        getBinaryDataBuffer: vi.fn(),
+        prepareBinaryData: vi.fn(),
+        httpRequest: httpRequestMock,
+      },
       continueOnFail: () => false,
       getNode: () => ({}) as INode,
     } as unknown as IExecuteFunctions;
@@ -276,7 +275,11 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
         sessionId: 'sess-mit-01',
         maskedText: 'Approved for [PERSON_1] ([PHONE_1])',
       }),
-      helpers: { getBinaryDataBuffer: vi.fn(), prepareBinaryData: vi.fn() },
+      helpers: {
+        getBinaryDataBuffer: vi.fn(),
+        prepareBinaryData: vi.fn(),
+        httpRequest: httpRequestMock,
+      },
       continueOnFail: () => false,
       getNode: () => ({}) as INode,
     } as unknown as IExecuteFunctions;
@@ -289,20 +292,17 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
     const batchSize = 50;
     const dummyImageBuffer = Buffer.from('batch_image_data');
 
-    const fetchMock = vi.fn().mockImplementation(async () =>
-      new Response(
-        JSON.stringify({
-          ok: true,
-          redactedImageBase64: Buffer.from('redacted_data').toString('base64'),
-          auditRecord: {
-            documentHash: 'c'.repeat(64),
-            timestamp: new Date().toISOString(),
-          },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-    );
-    vi.stubGlobal('fetch', fetchMock);
+    const httpRequestMock = vi.fn().mockImplementation(async () => ({
+      statusCode: 200,
+      body: {
+        ok: true,
+        redactedImageBase64: Buffer.from('redacted_data').toString('base64'),
+        auditRecord: {
+          documentHash: 'c'.repeat(64),
+          timestamp: new Date().toISOString(),
+        },
+      },
+    }));
 
     const items: INodeExecutionData[] = Array.from({ length: batchSize }, (_, i) => ({
       json: { index: i, docId: `DOC-${i}` },
@@ -331,6 +331,7 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
           fileName,
           mimeType,
         })),
+        httpRequest: httpRequestMock,
       },
       continueOnFail: () => false,
       getNode: () => ({}) as INode,
@@ -339,7 +340,7 @@ describe('WP-120 / Stage P0: MIT n8n HTTP Sidecar Node Integration (TC-604, TC-6
     const result = await maskraNode.execute.call(mockContext);
 
     expect(result[0]).toHaveLength(batchSize);
-    expect(fetchMock).toHaveBeenCalledTimes(batchSize);
+    expect(httpRequestMock).toHaveBeenCalledTimes(batchSize);
 
     for (let i = 0; i < batchSize; i++) {
       const item = result[0]![i]!;

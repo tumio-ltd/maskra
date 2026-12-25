@@ -12,7 +12,7 @@ import type {
   INodeType,
   INodeTypeDescription,
 } from 'n8n-workflow';
-import { NodeOperationError } from 'n8n-workflow';
+import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 export type MaskStrategy = 'black_box' | 'pixelate' | 'blur';
 export type CorporateExemptionLevel = 'strict' | 'balanced' | 'permissive';
@@ -33,11 +33,13 @@ export class Maskra implements INodeType {
     icon: 'file:maskra.svg',
     group: ['transform'],
     version: 1,
+    subtitle: '={{$parameter["operation"]}}',
     description:
       'Local HTTP sidecar connector for offline visual document redaction and reversible semantic PII vault',
     defaults: { name: 'Maskra Privacy Redaction' },
-    inputs: ['main'],
-    outputs: ['main'],
+    inputs: [NodeConnectionTypes.Main],
+    outputs: [NodeConnectionTypes.Main],
+    usableAsTool: true,
     properties: [
       {
         displayName: 'Operation',
@@ -49,16 +51,19 @@ export class Maskra implements INodeType {
             name: 'Redact Image',
             value: 'redactImage',
             description: 'Apply irreversible pixel redaction to binary document images',
+            action: 'Apply irreversible pixel redaction to binary document images',
           },
           {
             name: 'Vault Redact Text',
             value: 'vaultRedactText',
             description: 'Replace sensitive entities in text with session placeholders before LLM inference',
+            action: 'Replace sensitive entities in text with session placeholders before LLM inference',
           },
           {
             name: 'Vault Restore Text',
             value: 'vaultRestoreText',
             description: 'Restore semantic placeholders back to original values via local AES-256-GCM vault',
+            action: 'Restore semantic placeholders back to original values via local AES-256-GCM vault',
           },
         ],
         default: 'redactImage',
@@ -105,12 +110,12 @@ export class Maskra implements INodeType {
         type: 'options',
         displayOptions: { show: { operation: ['redactImage', 'vaultRedactText'] } },
         options: [
-          { name: 'Insurance Policy (Default)', value: 'insurance_policy' },
-          { name: 'Commercial Contract', value: 'commercial_contract' },
-          { name: 'VAT Invoice', value: 'vat_invoice' },
-          { name: 'HR Resume', value: 'hr_resume' },
           { name: 'Chat Screenshot', value: 'chat_screenshot' },
+          { name: 'Commercial Contract', value: 'commercial_contract' },
           { name: 'General Document', value: 'general' },
+          { name: 'HR Resume', value: 'hr_resume' },
+          { name: 'Insurance Policy (Default)', value: 'insurance_policy' },
+          { name: 'VAT Invoice', value: 'vat_invoice' },
         ],
         default: 'insurance_policy',
         description: 'Domain profile controlling anchor priorities and PII detection rules',
@@ -273,7 +278,11 @@ export class Maskra implements INodeType {
 
           const data = res.body;
           if (res.statusCode < 200 || res.statusCode >= 300 || !data?.ok || !data.redactedImageBase64) {
-            throw new Error(data?.error?.message || `Sidecar HTTP error (${res.statusCode})`);
+            throw new NodeOperationError(
+              this.getNode(),
+              data?.error?.message || `Sidecar HTTP error (${res.statusCode})`,
+              { itemIndex: i }
+            );
           }
 
           const redactedBuffer = Buffer.from(data.redactedImageBase64, 'base64');
@@ -290,6 +299,7 @@ export class Maskra implements INodeType {
               ...itemBinary,
               [binaryProp]: newBinary,
             },
+            pairedItem: { item: i },
           };
 
           if (attachAudit && data.auditRecord) {
@@ -341,7 +351,11 @@ export class Maskra implements INodeType {
 
           const data = res.body;
           if (res.statusCode < 200 || res.statusCode >= 300 || !data?.ok) {
-            throw new Error(data?.error?.message || `Sidecar vault HTTP error (${res.statusCode})`);
+            throw new NodeOperationError(
+              this.getNode(),
+              data?.error?.message || `Sidecar vault HTTP error (${res.statusCode})`,
+              { itemIndex: i }
+            );
           }
 
           returnData.push({
@@ -353,6 +367,7 @@ export class Maskra implements INodeType {
               placeholderSummary: data.placeholderSummary,
             },
             binary: currentItem.binary,
+            pairedItem: { item: i },
           });
           continue;
         }
@@ -381,7 +396,11 @@ export class Maskra implements INodeType {
 
         const data = res.body;
         if (res.statusCode < 200 || res.statusCode >= 300 || !data?.ok) {
-          throw new Error(data?.error?.message || `Sidecar vault restore error (${res.statusCode})`);
+          throw new NodeOperationError(
+            this.getNode(),
+            data?.error?.message || `Sidecar vault restore error (${res.statusCode})`,
+            { itemIndex: i }
+          );
         }
 
         returnData.push({
@@ -392,6 +411,7 @@ export class Maskra implements INodeType {
             replacedCount: data.replacedCount,
           },
           binary: currentItem.binary,
+          pairedItem: { item: i },
         });
       } catch (error: unknown) {
         const safeMessage = scrubErrorMessage(error);
@@ -400,6 +420,7 @@ export class Maskra implements INodeType {
           returnData.push({
             json: { ...currentItem.json, error: safeMessage },
             binary: currentItem.binary,
+            pairedItem: { item: i },
           });
           continue;
         }
