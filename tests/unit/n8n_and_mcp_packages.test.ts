@@ -37,12 +37,15 @@ describe('Stage P0 MIT Zero-Dependency Ecosystem Packages', () => {
     const pkgPath = path.join(rootDir, 'packages/n8n-nodes-maskra/package.json');
     const pkg = JSON.parse(await fs.readFile(pkgPath, 'utf-8')) as {
       license?: string;
+      type?: string;
       dependencies?: Record<string, string>;
       author?: { name?: string; email?: string };
       homepage?: string;
       publishConfig?: { provenance?: boolean };
     };
     expect(pkg.license).toBe('MIT');
+    // n8n community node loader uses CommonJS require() in isolation to resolve peer n8n-workflow
+    expect(pkg.type).not.toBe('module');
     expect(pkg.dependencies).toEqual({});
     expect(pkg.author?.email).toBe('developer@tumio.site');
     expect(pkg.homepage).toContain('https://github.com/tumio-ltd/maskra');
