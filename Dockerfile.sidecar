@@ -1,5 +1,6 @@
-# Lightweight Zero-Egress Maskra HTTP Sidecar Image (<120MB baseline target, Stage P1 / P1-2-1)
+# Lightweight Zero-Egress Maskra HTTP Sidecar Image (~300-330MB on bookworm-slim, Stage P1 / P1-2-1)
 FROM node:24-bookworm-slim AS builder
+ARG TARGETARCH
 
 WORKDIR /app
 COPY package.json pnpm-lock.yaml .npmrc ./
@@ -10,7 +11,13 @@ RUN corepack enable && corepack prepare pnpm@12.8.1 --activate && pnpm install -
 COPY tsconfig.json ./
 COPY src ./src
 COPY configs ./configs
-RUN pnpm build && pnpm prune --prod --ignore-scripts
+RUN pnpm build && pnpm prune --prod --ignore-scripts \
+  && find node_modules -path "*/onnxruntime-node/bin/*/*" -type d \( -name "win32" -o -name "darwin" \) -exec rm -rf {} + \
+  && if [ "${TARGETARCH}" = "amd64" ]; then \
+       find node_modules -path "*/onnxruntime-node/bin/*/linux/arm64" -type d -exec rm -rf {} +; \
+     elif [ "${TARGETARCH}" = "arm64" ]; then \
+       find node_modules -path "*/onnxruntime-node/bin/*/linux/x64" -type d -exec rm -rf {} +; \
+     fi
 
 # Minimal runtime stage
 FROM node:24-bookworm-slim AS runner
@@ -20,12 +27,11 @@ ENV NODE_ENV=production
 ENV MASKRA_MODEL_DIR=/app/models
 ENV NODE_OPTIONS="--max-old-space-size=512"
 
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/configs ./configs
+COPY --chown=node:node --from=builder /app/dist ./dist
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node --from=builder /app/package.json ./package.json
+COPY --chown=node:node --from=builder /app/configs ./configs
 
-RUN chown -R node:node /app
 USER node
 
 EXPOSE 8787

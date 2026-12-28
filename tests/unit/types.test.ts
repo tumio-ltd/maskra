@@ -18,7 +18,7 @@ import {
 
 describe('WP-101 Core Types & Contracts Verification', () => {
   it('should export the expected MASKRA_VERSION', () => {
-    expect(MASKRA_VERSION).toBe('0.1.0');
+    expect(MASKRA_VERSION).toBe('0.1.1');
   });
 
   describe('PiiEntityType Enum', () => {

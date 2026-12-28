@@ -33,7 +33,7 @@ import {
 describe('WP-118 npm TypeScript SDK Public API & Open-Source Packaging (DEC-06)', () => {
   it('WP-118.1: should export all public contracts, classes, and helper utilities', () => {
     // 1. Version constant
-    expect(MASKRA_VERSION).toBe('0.1.0');
+    expect(MASKRA_VERSION).toBe('0.1.1');
 
     // 2. Core pipeline facade and factory
     expect(MaskraPipeline).toBeDefined();

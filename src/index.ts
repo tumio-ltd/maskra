@@ -4,7 +4,7 @@
  * @module maskra
  */
 
-export const MASKRA_VERSION = '0.1.0';
+export const MASKRA_VERSION = '0.1.1';
 
 // 1. Core type definitions and contracts
 export * from './core/types/index.js';

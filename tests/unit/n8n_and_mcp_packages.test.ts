@@ -364,7 +364,7 @@ describe('Stage P0 MIT Zero-Dependency Ecosystem Packages', () => {
     expect(serverJson.packages[0]?.identifier).toBe('@maskra/mcp-server');
     expect(serverJson.packages[0]?.version).toBe(mcpPkg.version);
     expect(serverJson.packages[0]?.transport.type).toBe('stdio');
-    expect(rootPkg.version).toBe('0.1.0');
+    expect(rootPkg.version).toBe('0.1.1');
 
     const pluginJson = JSON.parse(
       await fs.readFile(path.join(rootDir, '.cursor-plugin/plugin.json'), 'utf-8')
