@@ -21,18 +21,14 @@ import { PiiEntityType, type DetectedEntity } from '../../types/pii.js';
  * @returns true if passing SSA structure constraints
  */
 export function isValidSSN(ssn: string): boolean {
-  if (!/^\d{3}-\d{2}-\d{4}$/.test(ssn)) {
+  const m = /^(\d{3})([- ])(\d{2})\2(\d{4})$/.exec(ssn.trim());
+  if (!m) {
     return false;
   }
 
-  const parts = ssn.split('-');
-  const areaStr = parts[0] ?? '';
-  const groupStr = parts[1] ?? '';
-  const serialStr = parts[2] ?? '';
-
-  const area = parseInt(areaStr, 10);
-  const group = parseInt(groupStr, 10);
-  const serial = parseInt(serialStr, 10);
+  const area = parseInt(m[1]!, 10);
+  const group = parseInt(m[3]!, 10);
+  const serial = parseInt(m[4]!, 10);
 
   // Area number checks
   if (area === 0 || area === 666 || area >= 900) {
@@ -52,7 +48,9 @@ export function isValidSSN(ssn: string): boolean {
   return true;
 }
 
-const SSN_REGEX = /(?:^|[^\d-])(\d{3}-\d{2}-\d{4})(?=[^\d-]|$)/g;
+const SSN_REGEX = /(?:^|[^\d-])(\d{3}[- ]\d{2}[- ]\d{4})(?=[^\d-]|$)/g;
+const SSN_ANCHORED_COMPACT_REGEX =
+  /(?:^|[^A-Za-z])(?:SSN|Social\s+Security(?:\s*(?:No|Number|#))?)\.?\s*[:#]?\s*(\d{9})(?=[^\d]|$)/gi;
 
 /**
  * Detects US Social Security Numbers in text
@@ -77,6 +75,27 @@ export function detectSSN(text: string): DetectedEntity[] {
         startIdx,
         endIdx,
         confidence: 0.99,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  SSN_ANCHORED_COMPACT_REGEX.lastIndex = 0;
+  let compactMatch: RegExpExecArray | null;
+  while ((compactMatch = SSN_ANCHORED_COMPACT_REGEX.exec(text)) !== null) {
+    const candidate = compactMatch[1];
+    if (
+      candidate &&
+      isValidSSN(`${candidate.slice(0, 3)}-${candidate.slice(3, 5)}-${candidate.slice(5)}`)
+    ) {
+      const offset = compactMatch[0].lastIndexOf(candidate);
+      const startIdx = compactMatch.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.SSN,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.95,
         sourceStage: 'STAGE_1_REGEX',
       });
     }
@@ -324,13 +343,16 @@ export function detectPassport(text: string): DetectedEntity[] {
  * @returns true if valid EIN format
  */
 export function isValidEIN(ein: string): boolean {
-  if (!/^\d{2}-\d{7}$/.test(ein)) {
+  const trimmed = ein.trim();
+  if (!/^\d{2}-\d{7}$/.test(trimmed)) {
     return false;
   }
-  return !ein.startsWith('00-');
+  return !trimmed.startsWith('00-');
 }
 
 const TAX_ID_REGEX = /(?:^|[^\d-])((?!00)\d{2}-\d{7})(?=[^\d-]|$)/g;
+const EIN_ANCHORED_COMPACT_REGEX =
+  /(?:^|[^A-Za-z])(?:EIN|FEIN|Employer\s+ID(?:entification)?(?:\s*(?:No|Number|#))?)\.?\s*[:#]?\s*((?!00)\d{9})(?=[^\d]|$)/gi;
 
 /**
  * Detects US Tax ID / Employer Identification Numbers (EIN) in text
@@ -360,21 +382,417 @@ export function detectTaxId(text: string): DetectedEntity[] {
     }
   }
 
+  EIN_ANCHORED_COMPACT_REGEX.lastIndex = 0;
+  let compactEin: RegExpExecArray | null;
+  while ((compactEin = EIN_ANCHORED_COMPACT_REGEX.exec(text)) !== null) {
+    const candidate = compactEin[1];
+    if (candidate && !candidate.startsWith('00')) {
+      const offset = compactEin[0].lastIndexOf(candidate);
+      const startIdx = compactEin.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.TAX_ID,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.93,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
   return entities;
 }
 
 // ============================================================================
-// 5. Composite International PII Detector
+// 5. North American Checksummed Identifiers (US ITIN, CA SIN, US ABA Routing)
 // ============================================================================
 
 /**
- * Detects all international compliance PII entities (SSN, IBAN, Passport, Tax ID/EIN) in text.
+ * Validates a US Individual Taxpayer Identification Number (ITIN).
+ * IRS rules: 9XX-GG-SSSS where GG is 50-65, 70-88, 90-92, or 94-99 and SSSS != 0000.
+ */
+export function isValidITIN(itin: string): boolean {
+  const m = /^(9\d{2})([- ])(\d{2})\2(\d{4})$/.exec(itin.trim());
+  if (!m) {
+    return false;
+  }
+  const group = parseInt(m[3]!, 10);
+  const serial = parseInt(m[4]!, 10);
+  if (serial === 0) {
+    return false;
+  }
+  return (
+    (group >= 50 && group <= 65) ||
+    (group >= 70 && group <= 88) ||
+    (group >= 90 && group <= 92) ||
+    (group >= 94 && group <= 99)
+  );
+}
+
+const ITIN_REGEX = /(?:^|[^\d-])(9\d{2}[- ]\d{2}[- ]\d{4})(?=[^\d-]|$)/g;
+
+/** Detects US ITIN values in text and tags them as PiiEntityType.TAX_ID. */
+export function detectITIN(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  ITIN_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = ITIN_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidITIN(candidate)) {
+      const offset = match[0].indexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.TAX_ID,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.97,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+/**
+ * Validates a 9-digit Canadian Social Insurance Number (SIN) using Luhn Mod-10.
+ * Leading digits 0 and 8 are unassigned and rejected.
+ */
+export function isValidCanadianSIN(sin: string): boolean {
+  const digits = sin.replace(/[- ]/g, '');
+  if (!/^[1-79]\d{8}$/.test(digits)) {
+    return false;
+  }
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    let d = digits.charCodeAt(i) - 48;
+    if (i % 2 === 1) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+  }
+  return sum % 10 === 0;
+}
+
+const CA_SIN_REGEX = /(?:^|[^\d-])(\d{3}([- ])\d{3}\2\d{3})(?=[^\d-]|$)/g;
+
+/** Detects formatted Canadian SIN numbers (XXX-XXX-XXX or XXX XXX XXX) as PiiEntityType.SSN. */
+export function detectCanadianSIN(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  CA_SIN_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = CA_SIN_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidCanadianSIN(candidate)) {
+      const offset = match[0].indexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.SSN,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.97,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+/**
+ * Validates a 9-digit US ABA Routing Transit Number (3-7-1 weighted Mod-10 + valid Fed prefix).
+ */
+export function isValidAbaRouting(routing: string): boolean {
+  const digits = routing.trim();
+  if (!/^\d{9}$/.test(digits)) {
+    return false;
+  }
+  const prefix = parseInt(digits.slice(0, 2), 10);
+  const validPrefix =
+    prefix <= 12 ||
+    (prefix >= 21 && prefix <= 32) ||
+    (prefix >= 61 && prefix <= 72) ||
+    prefix === 80;
+  if (!validPrefix) {
+    return false;
+  }
+  const d = digits.split('').map((c) => c.charCodeAt(0) - 48);
+  const sum =
+    3 * (d[0]! + d[3]! + d[6]!) +
+    7 * (d[1]! + d[4]! + d[7]!) +
+    (d[2]! + d[5]! + d[8]!);
+  return sum % 10 === 0;
+}
+
+const ABA_ROUTING_REGEX =
+  /(?:^|[^A-Za-z])(?:ABA|Routing(?:\s*(?:No|Number|#))?|RTN)\.?\s*[:#]?\s*(\d{9})(?=[^\d]|$)/gi;
+
+/** Detects keyword-anchored US ABA Routing numbers as PiiEntityType.CORP_BANK_ACCOUNT. */
+export function detectAbaRouting(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  ABA_ROUTING_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = ABA_ROUTING_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidAbaRouting(candidate)) {
+      const offset = match[0].lastIndexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.CORP_BANK_ACCOUNT,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.96,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+// ============================================================================
+// 6. UK & EU Structured Identifiers (NINO, FR NIR, DE IdNr, EU VAT, Sort Code)
+// ============================================================================
+
+const UK_NINO_DISALLOWED_PREFIXES = new Set(['BG', 'GB', 'NK', 'KN', 'TN', 'NT', 'ZZ']);
+
+/**
+ * Validates a UK National Insurance Number (NINO).
+ */
+export function isValidUkNino(nino: string): boolean {
+  const normalized = nino.replace(/\s+/g, '').toUpperCase();
+  if (!/^[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]\d{6}[A-D]$/.test(normalized)) {
+    return false;
+  }
+  return !UK_NINO_DISALLOWED_PREFIXES.has(normalized.slice(0, 2));
+}
+
+const UK_NINO_REGEX =
+  /(?:^|[^A-Za-z0-9])([A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z] ?\d{2} ?\d{2} ?\d{2} ?[A-D])(?=[^A-Za-z0-9]|$)/g;
+
+/** Detects UK National Insurance Numbers (NINO) as PiiEntityType.SSN. */
+export function detectUkNino(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  UK_NINO_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = UK_NINO_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidUkNino(candidate)) {
+      const offset = match[0].indexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.SSN,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.97,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+/**
+ * Validates a 15-character French NIR (INSEE social security number) using Mod-97.
+ * Supports Corsica department codes 2A (-> 19) and 2B (-> 18).
+ */
+export function isValidFrenchNir(nir: string): boolean {
+  const normalized = nir.replace(/\s+/g, '').toUpperCase();
+  if (!/^[12]\d{2}(?:0[1-9]|1[0-2]|[2-9]\d)(?:\d{2}|2[AB])\d{6}\d{2}$/.test(normalized)) {
+    return false;
+  }
+  const body = normalized.slice(0, 13).replace('2A', '19').replace('2B', '18');
+  const key = parseInt(normalized.slice(13), 10);
+  try {
+    return 97 - Number(BigInt(body) % 97n) === key;
+  } catch {
+    return false;
+  }
+}
+
+const FR_NIR_REGEX =
+  /(?:^|[^\dA-Za-z])([12] ?\d{2} ?(?:0[1-9]|1[0-2]|[2-9]\d) ?(?:\d{2}|2[AB]) ?\d{3} ?\d{3} ?\d{2})(?=[^\dA-Za-z]|$)/gi;
+
+/** Detects French NIR (INSEE) numbers as PiiEntityType.SSN. */
+export function detectFrenchNir(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  FR_NIR_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = FR_NIR_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidFrenchNir(candidate)) {
+      const offset = match[0].indexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.SSN,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.99,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+/**
+ * Validates an 11-digit German Steuer-ID (IdNr) using ISO/IEC 7064 Mod 11,10
+ * and BZSt digit-repetition constraints.
+ */
+export function isValidGermanIdNr(idnr: string): boolean {
+  const digits = idnr.replace(/\s+/g, '');
+  if (!/^[1-9]\d{10}$/.test(digits)) {
+    return false;
+  }
+  const counts = new Map<string, number>();
+  for (let i = 0; i < 10; i++) {
+    const ch = digits[i]!;
+    counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  }
+  const repeated = [...counts.values()].filter((c) => c >= 2);
+  if (repeated.length !== 1 || (repeated[0] !== 2 && repeated[0] !== 3)) {
+    return false;
+  }
+  let product = 10;
+  for (let i = 0; i < 10; i++) {
+    let sum = (digits.charCodeAt(i) - 48 + product) % 10;
+    if (sum === 0) sum = 10;
+    product = (2 * sum) % 11;
+  }
+  const check = 11 - product;
+  return (check === 10 ? 0 : check) === digits.charCodeAt(10) - 48;
+}
+
+const DE_IDNR_REGEX = /(?:^|[^\d])([1-9]\d ?\d{3} ?\d{3} ?\d{3})(?=[^\d]|$)/g;
+
+/** Detects German Steuer-ID (IdNr) numbers as PiiEntityType.TAX_ID. */
+export function detectGermanIdNr(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  DE_IDNR_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = DE_IDNR_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidGermanIdNr(candidate)) {
+      const offset = match[0].indexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.TAX_ID,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.98,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+const EU_VAT_PATTERNS =
+  /^(?:DE\d{9}|FR[A-HJ-NP-Z0-9]{2}\d{9}|GB(?:\d{9}|\d{12})|NL\d{9}B\d{2}|ES[A-Z0-9]\d{7}[A-Z0-9]|IT\d{11}|ATU\d{8}|BE[01]\d{9}|IE\d{7}[A-W]{1,2})$/;
+
+/** Validates structured EU / UK VAT identification numbers across major jurisdictions. */
+export function isValidEuVatId(vat: string): boolean {
+  const normalized = vat.replace(/\s+/g, '').toUpperCase();
+  return EU_VAT_PATTERNS.test(normalized);
+}
+
+const EU_VAT_REGEX =
+  /(?:^|[^A-Za-z0-9])((?:DE\d{9}|FR[A-HJ-NP-Z0-9]{2}\d{9}|GB(?:\d{9}|\d{12})|NL\d{9}B\d{2}|ES[A-Z0-9]\d{7}[A-Z0-9]|IT\d{11}|ATU\d{8}|BE[01]\d{9}|IE\d{7}[A-W]{1,2}))(?=[^A-Za-z0-9]|$)/g;
+
+/** Detects EU / UK VAT IDs as PiiEntityType.TAX_ID. */
+export function detectEuVatId(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  EU_VAT_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = EU_VAT_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidEuVatId(candidate)) {
+      const offset = match[0].indexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.TAX_ID,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.94,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+/** Validates UK bank Sort Code format (XX-XX-XX). */
+export function isValidUkSortCode(code: string): boolean {
+  return /^\d{2}-\d{2}-\d{2}$/.test(code.trim());
+}
+
+const UK_SORT_CODE_REGEX =
+  /(?:^|[^A-Za-z])(?:Sort[- ]?Code|S\/C|SC)\.?\s*[:#]?\s*(\d{2}-\d{2}-\d{2})(?=[^\d-]|$)/gi;
+
+/** Detects keyword-anchored UK Bank Sort Codes as PiiEntityType.CORP_BANK_ACCOUNT. */
+export function detectUkSortCode(text: string): DetectedEntity[] {
+  const entities: DetectedEntity[] = [];
+  UK_SORT_CODE_REGEX.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = UK_SORT_CODE_REGEX.exec(text)) !== null) {
+    const candidate = match[1];
+    if (candidate && isValidUkSortCode(candidate)) {
+      const offset = match[0].lastIndexOf(candidate);
+      const startIdx = match.index + (offset >= 0 ? offset : 0);
+      entities.push({
+        type: PiiEntityType.CORP_BANK_ACCOUNT,
+        text: candidate,
+        startIdx,
+        endIdx: startIdx + candidate.length,
+        confidence: 0.95,
+        sourceStage: 'STAGE_1_REGEX',
+      });
+    }
+  }
+
+  return entities;
+}
+
+// ============================================================================
+// 7. Composite International PII Detector
+// ============================================================================
+
+/**
+ * Detects all international compliance PII entities in text.
  * @param text The input plaintext line
  * @returns Array of DetectedEntity sorted by startIdx
  */
 export function detectInternationalPII(text: string): DetectedEntity[] {
   const entities: DetectedEntity[] = [
     ...detectSSN(text),
+    ...detectITIN(text),
+    ...detectCanadianSIN(text),
+    ...detectAbaRouting(text),
+    ...detectUkNino(text),
+    ...detectFrenchNir(text),
+    ...detectGermanIdNr(text),
+    ...detectEuVatId(text),
+    ...detectUkSortCode(text),
     ...detectIBAN(text),
     ...detectPassport(text),
     ...detectTaxId(text),

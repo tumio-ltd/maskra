@@ -4,8 +4,18 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { isValidChineseMobile, detectChineseMobile } from '../../src/core/pii/regex/phone.js';
+import {
+  isValidChineseMobile,
+  detectChineseMobile,
+  isValidNanpPhone,
+  detectNanpPhone,
+  isValidE164Phone,
+  detectE164Phone,
+  detectPhone,
+} from '../../src/core/pii/regex/phone.js';
 import { isValidLuhn, detectBankCard } from '../../src/core/pii/regex/bank-card.js';
+import { scrubText } from '../../src/core/security/scrubber.js';
+import { SemanticVaultManager } from '../../src/core/vault/semantic-vault.js';
 import { PiiEntityType } from '../../src/core/types/pii.js';
 
 describe('Mainland China Mobile Phone Detector (TC-103)', () => {
@@ -43,6 +53,60 @@ describe('Mainland China Mobile Phone Detector (TC-103)', () => {
     const text = '身份证号码：11010519491231002X，非电话号码';
     const entities = detectChineseMobile(text);
     expect(entities.length).toBe(0);
+  });
+
+  it('should validate and detect NANP, E.164, UK local, and anchored EU phone numbers', () => {
+    expect(isValidNanpPhone('+1-415-555-0199')).toBe(true);
+    expect(isValidNanpPhone('(212) 555-0148 ext. 42')).toBe(true);
+    expect(isValidNanpPhone('1-800-555-0199')).toBe(true);
+    expect(isValidNanpPhone('123-456-7890')).toBe(false);
+    expect(isValidNanpPhone('911-555-0199')).toBe(false);
+    expect(isValidNanpPhone('415-511-0199')).toBe(false);
+    expect(isValidNanpPhone('415-555')).toBe(false);
+
+    expect(isValidE164Phone('+44 7700 900123')).toBe(true);
+    expect(isValidE164Phone('44 7700 900123')).toBe(false);
+    expect(isValidE164Phone('+12345')).toBe(false);
+
+    const sample =
+      'US: +1 (415) 555-0199 ext. 42, Dot: 212.555.0148, Toll: 1-800-555-0199, UK: +44 7700 900123, UKLoc: 07700 900124, Tel: 030 12345678, FR: 06 12 34 56 78, Fax: 06 12 34 56 78, CN: +86 138-0013-8000';
+    const detected = detectPhone(sample);
+    const texts = detected.map((e) => e.text);
+    expect(texts).toContain('+1 (415) 555-0199 ext. 42');
+    expect(texts).toContain('212.555.0148');
+    expect(texts).toContain('1-800-555-0199');
+    expect(texts).toContain('+44 7700 900123');
+    expect(texts).toContain('07700 900124');
+    expect(texts).toContain('030 12345678');
+    expect(texts).toContain('06 12 34 56 78');
+    expect(texts).toContain('+86 138-0013-8000');
+    for (const ent of detected) {
+      expect(ent.type).toBe(PiiEntityType.PHONE);
+      expect(sample.slice(ent.startIdx, ent.endIdx)).toBe(ent.text);
+    }
+
+    // False positive guards: dates, bare 10-digit IDs, SSN, EIN, invalid +1 N11, short anchored digits
+    expect(detectPhone('Date 2026-12-30, Order 9876543210, SSN 219-09-5432, EIN 12-3456789')).toHaveLength(0);
+    expect(detectE164Phone('Emergency +1-911-555-0199')).toHaveLength(0);
+    expect(detectNanpPhone('Code 123-456-7890')).toHaveLength(0);
+    expect(detectPhone('Tel: 12-34-56')).toHaveLength(0);
+    expect(detectPhone('')).toHaveLength(0);
+
+    // Log scrubber masks NANP and E.164 numbers
+    const scrubbed = scrubText('Dial +1-415-555-0199 or +44 7700 900123 ext 7');
+    expect(scrubbed).not.toContain('415-555-0199');
+    expect(scrubbed).not.toContain('7700 900123');
+
+    // SemanticVault roundtrip with international phone
+    const vault = new SemanticVaultManager();
+    const res = vault.redactText({ text: 'Call me at +1 (415) 555-0199 or +44 7700 900123.' });
+    expect(res.maskedText).not.toContain('555-0199');
+    expect(res.maskedText).not.toContain('900123');
+    const restored = vault.restoreText({
+      sessionId: res.sessionId,
+      maskedText: res.maskedText,
+    });
+    expect(restored.restoredText).toBe('Call me at +1 (415) 555-0199 or +44 7700 900123.');
   });
 });
 
@@ -102,5 +166,24 @@ describe('Bank Card Luhn Mod-10 Checksum Detector (TC-104, TC-110)', () => {
     const text = '保单查询流水号：9876543210123456，请勿泄露';
     const entities = detectBankCard(text);
     expect(entities.length).toBe(0);
+  });
+
+  it('should detect separated Amex 15-digit 4-6-5 card numbers and scrub sensitive western PII in logs', () => {
+    const amex = '3782-822463-10005';
+    const text = `Corporate Amex card: ${amex} (charged USD 99.00)`;
+    const entities = detectBankCard(text);
+    expect(entities).toHaveLength(1);
+    expect(entities[0]!.text).toBe(amex);
+    expect(entities[0]!.type).toBe(PiiEntityType.CREDIT_CARD);
+
+    const scrubbed = scrubText(
+      'Card 3782-822463-10005, IBAN DE89 3704 0044 0532 0130 00, BadIBAN DE83 3704 0044 0532 0130 00, SSN 219 09 5432, EIN 12-3456789, Passport No: K90123456'
+    );
+    expect(scrubbed).not.toContain('3782-822463-10005');
+    expect(scrubbed).not.toContain('DE89 3704');
+    expect(scrubbed).toContain('DE83 3704 0044 0532 0130 00');
+    expect(scrubbed).not.toContain('219 09 5432');
+    expect(scrubbed).not.toContain('12-3456789');
+    expect(scrubbed).not.toContain('K90123456');
   });
 });

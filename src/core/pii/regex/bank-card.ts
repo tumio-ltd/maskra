@@ -60,7 +60,8 @@ export function isValidLuhn(digits: string): boolean {
  * - Supports space or hyphen grouping (e.g. 4-4-4-4 or 6-4-4-5)
  * - Strict non-digit lookaround boundaries
  */
-const BANK_CARD_REGEX = /(?:^|[^\d])(\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{1,7}|\d{13,19})(?=[^\d]|$)/g;
+const BANK_CARD_REGEX =
+  /(?:^|[^\d])(\d{4}[- ]\d{6}[- ]\d{5}|\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{1,7}|\d{13,19})(?=[^\d]|$)/g;
 
 /**
  * Scans an OCR text line and detects validated Bank / Credit Card numbers

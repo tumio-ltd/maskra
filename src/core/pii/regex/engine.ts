@@ -10,10 +10,18 @@ import { PiiEntityType, type DetectedEntity, type IPiiDetector } from '../../typ
 import { detectBankCard } from './bank-card.js';
 import { detectIdCard } from './id-card.js';
 import {
+  detectAbaRouting,
+  detectCanadianSIN,
+  detectEuVatId,
+  detectFrenchNir,
+  detectGermanIdNr,
   detectIBAN,
+  detectITIN,
   detectPassport,
   detectSSN,
   detectTaxId,
+  detectUkNino,
+  detectUkSortCode,
 } from './international.js';
 import { detectPhone } from './phone.js';
 import { detectUSCC } from './uscc.js';
@@ -35,6 +43,7 @@ const ENTITY_PRIORITY: Record<string, number> = {
   IBAN: 7,
   EMAIL: 7,
   CREDIT_CARD: 6,
+  CORP_BANK_ACCOUNT: 6,
   SSN: 5,
   PHONE: 4,
   TAX_ID: 3,
@@ -137,6 +146,14 @@ export class RegexPiiEngine implements IPiiDetector {
       ...detectVIN(text),
       ...detectEngineNumber(text),
       ...detectSSN(text),
+      ...detectITIN(text),
+      ...detectCanadianSIN(text),
+      ...detectAbaRouting(text),
+      ...detectUkNino(text),
+      ...detectFrenchNir(text),
+      ...detectGermanIdNr(text),
+      ...detectEuVatId(text),
+      ...detectUkSortCode(text),
       ...detectIBAN(text),
       ...detectPassport(text),
       ...detectTaxId(text),

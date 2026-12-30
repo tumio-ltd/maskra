@@ -13,6 +13,22 @@ import {
   detectPassport,
   isValidEIN,
   detectTaxId,
+  isValidITIN,
+  detectITIN,
+  isValidCanadianSIN,
+  detectCanadianSIN,
+  isValidAbaRouting,
+  detectAbaRouting,
+  isValidUkNino,
+  detectUkNino,
+  isValidFrenchNir,
+  detectFrenchNir,
+  isValidGermanIdNr,
+  detectGermanIdNr,
+  isValidEuVatId,
+  detectEuVatId,
+  isValidUkSortCode,
+  detectUkSortCode,
   detectInternationalPII,
 } from '../../src/core/pii/regex/international.js';
 import { PiiEntityType } from '../../src/core/types/pii.js';
@@ -62,6 +78,12 @@ describe('WP-105.4 International Compliance Rules Engine', () => {
       const line = 'Invalid SSN references: 000-12-3456 and 666-99-1234 should be ignored.';
       const entities = detectSSN(line);
       expect(entities).toHaveLength(0);
+    });
+
+    it('should detect space-separated and anchored compact SSN', () => {
+      const line = 'Space SSN 219 09 5432 and SSN: 219095432 should both match.';
+      const entities = detectSSN(line);
+      expect(entities.map((e) => e.text)).toEqual(['219 09 5432', '219095432']);
     });
   });
 
@@ -185,6 +207,13 @@ describe('WP-105.4 International Compliance Rules Engine', () => {
       expect(text.substring(entity.startIdx, entity.endIdx)).toBe('12-3456789');
       expect(entity.confidence).toBe(0.95);
     });
+
+    it('should detect anchored compact 9-digit EIN', () => {
+      const entities = detectTaxId('Company EIN: 829876543');
+      expect(entities).toHaveLength(1);
+      expect(entities[0]!.text).toBe('829876543');
+      expect(entities[0]!.type).toBe(PiiEntityType.TAX_ID);
+    });
   });
 
   describe('detectInternationalPII composite detection', () => {
@@ -203,6 +232,108 @@ describe('WP-105.4 International Compliance Rules Engine', () => {
       for (let i = 1; i < entities.length; i++) {
         expect(entities[i]!.startIdx).toBeGreaterThan(entities[i - 1]!.startIdx);
       }
+    });
+  });
+
+  describe('North American Checksummed Identifiers (US ITIN, CA SIN, US ABA Routing)', () => {
+    it('should validate and detect US ITIN while rejecting invalid IRS groups', () => {
+      expect(isValidITIN('911-70-1234')).toBe(true);
+      expect(isValidITIN('987-50-0001')).toBe(true);
+      expect(isValidITIN('911-99-1234')).toBe(true);
+      expect(isValidITIN('911-66-1234')).toBe(false);
+      expect(isValidITIN('911-93-1234')).toBe(false);
+      expect(isValidITIN('911-70-0000')).toBe(false);
+      expect(isValidITIN('811-70-1234')).toBe(false);
+
+      const entities = detectITIN('Non-resident tax ID ITIN: 911-70-1234, invalid 911-66-1234.');
+      expect(entities).toHaveLength(1);
+      expect(entities[0]!.type).toBe(PiiEntityType.TAX_ID);
+      expect(entities[0]!.text).toBe('911-70-1234');
+    });
+
+    it('should validate and detect Canadian SIN via Luhn Mod-10', () => {
+      expect(isValidCanadianSIN('046-454-286')).toBe(false); // leading 0 disallowed
+      expect(isValidCanadianSIN('846-454-286')).toBe(false); // leading 8 disallowed
+      expect(isValidCanadianSIN('123-456-782')).toBe(true); // valid Luhn
+      expect(isValidCanadianSIN('123 456 782')).toBe(true);
+      expect(isValidCanadianSIN('123-456-789')).toBe(false);
+
+      const entities = detectCanadianSIN('SIN: 123-456-782 and bad 123-456-789');
+      expect(entities).toHaveLength(1);
+      expect(entities[0]!.type).toBe(PiiEntityType.SSN);
+      expect(entities[0]!.text).toBe('123-456-782');
+    });
+
+    it('should validate and detect anchored US ABA Routing Transit Numbers', () => {
+      expect(isValidAbaRouting('021000021')).toBe(true); // JPMorgan Chase NY
+      expect(isValidAbaRouting('011000015')).toBe(true); // Federal Reserve Boston
+      expect(isValidAbaRouting('021000022')).toBe(false); // bad checksum
+      expect(isValidAbaRouting('991000021')).toBe(false); // bad prefix
+      expect(isValidAbaRouting('12345')).toBe(false);
+
+      const entities = detectAbaRouting(
+        'Wire via ABA Routing: 021000021, ignore unanchored 011000015 and invalid ABA 021000022.'
+      );
+      expect(entities).toHaveLength(1);
+      expect(entities[0]!.type).toBe(PiiEntityType.CORP_BANK_ACCOUNT);
+      expect(entities[0]!.text).toBe('021000021');
+    });
+  });
+
+  describe('UK & EU Structured Identifiers (NINO, FR NIR, DE IdNr, EU VAT, Sort Code)', () => {
+    it('should validate and detect UK NINO while rejecting disallowed prefixes', () => {
+      expect(isValidUkNino('AB 12 34 56 C')).toBe(true);
+      expect(isValidUkNino('AB123456C')).toBe(true);
+      expect(isValidUkNino('GB123456C')).toBe(false);
+      expect(isValidUkNino('ZZ 12 34 56 A')).toBe(false);
+      expect(isValidUkNino('DQ123456C')).toBe(false);
+
+      const entities = detectUkNino('NINO: AB 12 34 56 C, invalid GB 12 34 56 C.');
+      expect(entities).toHaveLength(1);
+      expect(entities[0]!.type).toBe(PiiEntityType.SSN);
+      expect(entities[0]!.text).toBe('AB 12 34 56 C');
+    });
+
+    it('should validate and detect French NIR (including Corsica 2A) via Mod-97', () => {
+      expect(isValidFrenchNir('1 85 05 78 006 084 91')).toBe(true);
+      expect(isValidFrenchNir('285052A00608482')).toBe(true);
+      expect(isValidFrenchNir('185057800608492')).toBe(false);
+
+      const entities = detectFrenchNir('NIR: 1 85 05 78 006 084 91 and 285052A00608482');
+      expect(entities).toHaveLength(2);
+      expect(entities[0]!.type).toBe(PiiEntityType.SSN);
+      expect(entities[1]!.text).toBe('285052A00608482');
+    });
+
+    it('should validate and detect German Steuer-ID (IdNr) via ISO 7064 Mod 11,10', () => {
+      expect(isValidGermanIdNr('86095742719')).toBe(true);
+      expect(isValidGermanIdNr('86 095 742 719')).toBe(true);
+      expect(isValidGermanIdNr('86095742710')).toBe(false);
+      expect(isValidGermanIdNr('12345678903')).toBe(false); // all unique digits
+      expect(isValidGermanIdNr('06095742719')).toBe(false); // leading zero
+
+      const entities = detectGermanIdNr('Steuer-ID: 86 095 742 719, bad 86095742710.');
+      expect(entities).toHaveLength(1);
+      expect(entities[0]!.type).toBe(PiiEntityType.TAX_ID);
+      expect(entities[0]!.text).toBe('86 095 742 719');
+    });
+
+    it('should validate and detect EU / UK VAT IDs and anchored UK Sort Codes', () => {
+      expect(isValidEuVatId('DE123456789')).toBe(true);
+      expect(isValidEuVatId('GB999999973')).toBe(true);
+      expect(isValidEuVatId('NL123456789B01')).toBe(true);
+      expect(isValidEuVatId('XX123456789')).toBe(false);
+
+      const vats = detectEuVatId('VAT DE123456789 and NL123456789B01.');
+      expect(vats.map((v) => v.text)).toEqual(['DE123456789', 'NL123456789B01']);
+      expect(vats[0]!.type).toBe(PiiEntityType.TAX_ID);
+
+      expect(isValidUkSortCode('12-34-56')).toBe(true);
+      expect(isValidUkSortCode('123456')).toBe(false);
+      const sortCodes = detectUkSortCode('Sort Code: 12-34-56, ignore bare 98-76-54.');
+      expect(sortCodes).toHaveLength(1);
+      expect(sortCodes[0]!.type).toBe(PiiEntityType.CORP_BANK_ACCOUNT);
+      expect(sortCodes[0]!.text).toBe('12-34-56');
     });
   });
 });
